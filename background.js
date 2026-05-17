@@ -8,9 +8,9 @@ const POLL_INTERVAL_MINUTES = 1; // 60s, Chrome alarms minimum granularity
 const REQUEST_TIMEOUT_MS = 10000;
 const ICON_BG = "#000000"; // black square
 const ICON_FG = "#ffffff"; // white text
-const ICON_W = 38;          // compact, fits "BTC78K" comfortably
+const ICON_W = 64;          // wider canvas gives more horizontal room for text
 const ICON_H = 32;
-const ICON_RADIUS = 4;      // gentle rounding
+const ICON_RADIUS = 5;
 
 // Priority order. Privacy-respecting first, broadest fallback last.
 const providers = [
@@ -133,15 +133,17 @@ async function paintPriceIcon(usd) {
   paintRoundedRect(ctx, ICON_W, ICON_H, ICON_RADIUS);
 
   const text = formatIconText(usd);
-  let fontSize = 18;
+  // Start large; shrink only if it overflows. With ICON_W=64 and 4 chars
+  // (BTC78K), 26px bold typically fits with room to spare.
+  let fontSize = 28;
   ctx.fillStyle = ICON_FG;
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   do {
     ctx.font = `bold ${fontSize}px -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif`;
-    if (ctx.measureText(text).width <= ICON_W - 6) break;
+    if (ctx.measureText(text).width <= ICON_W - 4) break;
     fontSize -= 1;
-  } while (fontSize > 9);
+  } while (fontSize > 12);
   ctx.fillText(text, ICON_W / 2, ICON_H / 2 + 1);
 
   const imageData = ctx.getImageData(0, 0, ICON_W, ICON_H);
