@@ -6,10 +6,11 @@
 const POLL_ALARM_NAME = "sg-poll";
 const POLL_INTERVAL_MINUTES = 1; // 60s, Chrome alarms minimum granularity
 const REQUEST_TIMEOUT_MS = 10000;
-const ICON_BG = "#ff8c2a"; // StarGear ember orange pill background
-const ICON_FG = "#000000"; // black text on orange
-const ICON_W = 76;
+const ICON_BG = "#000000"; // black square
+const ICON_FG = "#ffffff"; // white text
+const ICON_W = 38;          // compact, fits "BTC78K" comfortably
 const ICON_H = 32;
+const ICON_RADIUS = 4;      // gentle rounding
 
 // Priority order. Privacy-respecting first, broadest fallback last.
 const providers = [
@@ -101,71 +102,60 @@ function formatFull(usd) {
 }
 
 function formatIconText(usd) {
-  // Full integer digits, no comma, prefixed with the Bitcoin glyph.
+  // Compact: ₿78K for prices >= 1000, ₿987 otherwise. No comma.
+  if (usd >= 1000) {
+    return "\u20BF" + Math.round(usd / 1000) + "K";
+  }
   return "\u20BF" + Math.round(usd);
 }
 
-// Paint a wide ember-orange pill containing the full price into the toolbar
-// icon. Service workers have no DOM so we use OffscreenCanvas. Chrome scales
-// the resulting ImageData to fit the toolbar slot while preserving aspect.
-async function paintPriceIcon(usd) {
-  const canvas = new OffscreenCanvas(ICON_W, ICON_H);
-  const ctx = canvas.getContext("2d");
-
-  // Pill background.
-  const r = 8;
-  ctx.fillStyle = ICON_BG;
+// Paint a black square (slightly rounded) with white bold text into the
+// toolbar icon. Service workers have no DOM so we use OffscreenCanvas.
+function paintRoundedRect(ctx, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(r, 0);
-  ctx.lineTo(ICON_W - r, 0);
-  ctx.quadraticCurveTo(ICON_W, 0, ICON_W, r);
-  ctx.lineTo(ICON_W, ICON_H - r);
-  ctx.quadraticCurveTo(ICON_W, ICON_H, ICON_W - r, ICON_H);
-  ctx.lineTo(r, ICON_H);
-  ctx.quadraticCurveTo(0, ICON_H, 0, ICON_H - r);
+  ctx.lineTo(w - r, 0);
+  ctx.quadraticCurveTo(w, 0, w, r);
+  ctx.lineTo(w, h - r);
+  ctx.quadraticCurveTo(w, h, w - r, h);
+  ctx.lineTo(r, h);
+  ctx.quadraticCurveTo(0, h, 0, h - r);
   ctx.lineTo(0, r);
   ctx.quadraticCurveTo(0, 0, r, 0);
   ctx.closePath();
   ctx.fill();
+}
 
-  // Auto fit text width: shrink font size until it fits with 6px horizontal padding.
+async function paintPriceIcon(usd) {
+  const canvas = new OffscreenCanvas(ICON_W, ICON_H);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = ICON_BG;
+  paintRoundedRect(ctx, ICON_W, ICON_H, ICON_RADIUS);
+
   const text = formatIconText(usd);
-  let fontSize = 22;
+  let fontSize = 18;
   ctx.fillStyle = ICON_FG;
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   do {
     ctx.font = `bold ${fontSize}px -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif`;
-    if (ctx.measureText(text).width <= ICON_W - 12) break;
+    if (ctx.measureText(text).width <= ICON_W - 6) break;
     fontSize -= 1;
   } while (fontSize > 9);
   ctx.fillText(text, ICON_W / 2, ICON_H / 2 + 1);
 
   const imageData = ctx.getImageData(0, 0, ICON_W, ICON_H);
   await chrome.action.setIcon({ imageData });
-  // Clear any previously set badge text from v0.1.0.
   await chrome.action.setBadgeText({ text: "" });
 }
 
 async function paintErrorIcon() {
   const canvas = new OffscreenCanvas(ICON_W, ICON_H);
   const ctx = canvas.getContext("2d");
-  const r = 8;
-  ctx.fillStyle = "#cc3333";
-  ctx.beginPath();
-  ctx.moveTo(r, 0);
-  ctx.lineTo(ICON_W - r, 0);
-  ctx.quadraticCurveTo(ICON_W, 0, ICON_W, r);
-  ctx.lineTo(ICON_W, ICON_H - r);
-  ctx.quadraticCurveTo(ICON_W, ICON_H, ICON_W - r, ICON_H);
-  ctx.lineTo(r, ICON_H);
-  ctx.quadraticCurveTo(0, ICON_H, 0, ICON_H - r);
-  ctx.lineTo(0, r);
-  ctx.quadraticCurveTo(0, 0, r, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 18px -apple-system, system-ui, sans-serif";
+  ctx.fillStyle = "#000000";
+  paintRoundedRect(ctx, ICON_W, ICON_H, ICON_RADIUS);
+  ctx.fillStyle = "#ff5252";
+  ctx.font = "bold 14px -apple-system, system-ui, sans-serif";
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   ctx.fillText("ERR", ICON_W / 2, ICON_H / 2 + 1);
