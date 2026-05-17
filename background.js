@@ -1,13 +1,15 @@
 // background.js - Manifest V3 service worker
 // Polls Bitcoin price from 5 public APIs in priority order with failover.
-// Updates the toolbar badge text every 60 seconds.
+// Renders the full price into the toolbar icon via OffscreenCanvas + setIcon.
 // Persists last successful price to chrome.storage.local for the popup.
 
 const POLL_ALARM_NAME = "sg-poll";
 const POLL_INTERVAL_MINUTES = 1; // 60s, Chrome alarms minimum granularity
 const REQUEST_TIMEOUT_MS = 10000;
-const BADGE_COLOR = "#ff8c2a"; // StarGear ember orange
-const BADGE_TEXT_COLOR = "#000000";
+const ICON_BG = "#ff8c2a"; // StarGear ember orange pill background
+const ICON_FG = "#000000"; // black text on orange
+const ICON_W = 76;
+const ICON_H = 32;
 
 // Priority order. Privacy-respecting first, broadest fallback last.
 const providers = [
@@ -94,35 +96,96 @@ async function fetchPrice() {
   throw new Error("All providers failed. " + errors.join(" | "));
 }
 
-function formatBadge(usd) {
-  // Chrome badge text limit is 4 chars. Use compact "77K" or "126K" format.
-  if (usd >= 1000) {
-    return Math.round(usd / 1000) + "K";
-  }
-  return String(Math.round(usd));
-}
-
 function formatFull(usd) {
   return "BTC " + Math.round(usd).toLocaleString("en-US");
+}
+
+function formatIconText(usd) {
+  // Full integer digits, no comma, prefixed with the Bitcoin glyph.
+  return "\u20BF" + Math.round(usd);
+}
+
+// Paint a wide ember-orange pill containing the full price into the toolbar
+// icon. Service workers have no DOM so we use OffscreenCanvas. Chrome scales
+// the resulting ImageData to fit the toolbar slot while preserving aspect.
+async function paintPriceIcon(usd) {
+  const canvas = new OffscreenCanvas(ICON_W, ICON_H);
+  const ctx = canvas.getContext("2d");
+
+  // Pill background.
+  const r = 8;
+  ctx.fillStyle = ICON_BG;
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(ICON_W - r, 0);
+  ctx.quadraticCurveTo(ICON_W, 0, ICON_W, r);
+  ctx.lineTo(ICON_W, ICON_H - r);
+  ctx.quadraticCurveTo(ICON_W, ICON_H, ICON_W - r, ICON_H);
+  ctx.lineTo(r, ICON_H);
+  ctx.quadraticCurveTo(0, ICON_H, 0, ICON_H - r);
+  ctx.lineTo(0, r);
+  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Auto fit text width: shrink font size until it fits with 6px horizontal padding.
+  const text = formatIconText(usd);
+  let fontSize = 22;
+  ctx.fillStyle = ICON_FG;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  do {
+    ctx.font = `bold ${fontSize}px -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif`;
+    if (ctx.measureText(text).width <= ICON_W - 12) break;
+    fontSize -= 1;
+  } while (fontSize > 9);
+  ctx.fillText(text, ICON_W / 2, ICON_H / 2 + 1);
+
+  const imageData = ctx.getImageData(0, 0, ICON_W, ICON_H);
+  await chrome.action.setIcon({ imageData });
+  // Clear any previously set badge text from v0.1.0.
+  await chrome.action.setBadgeText({ text: "" });
+}
+
+async function paintErrorIcon() {
+  const canvas = new OffscreenCanvas(ICON_W, ICON_H);
+  const ctx = canvas.getContext("2d");
+  const r = 8;
+  ctx.fillStyle = "#cc3333";
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(ICON_W - r, 0);
+  ctx.quadraticCurveTo(ICON_W, 0, ICON_W, r);
+  ctx.lineTo(ICON_W, ICON_H - r);
+  ctx.quadraticCurveTo(ICON_W, ICON_H, ICON_W - r, ICON_H);
+  ctx.lineTo(r, ICON_H);
+  ctx.quadraticCurveTo(0, ICON_H, 0, ICON_H - r);
+  ctx.lineTo(0, r);
+  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 18px -apple-system, system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  ctx.fillText("ERR", ICON_W / 2, ICON_H / 2 + 1);
+  const imageData = ctx.getImageData(0, 0, ICON_W, ICON_H);
+  await chrome.action.setIcon({ imageData });
+  await chrome.action.setBadgeText({ text: "" });
 }
 
 async function tick() {
   try {
     const price = await fetchPrice();
     await chrome.storage.local.set({ latestPrice: price, lastError: null });
-    await chrome.action.setBadgeText({ text: formatBadge(price.usd) });
-    await chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOR });
-    if (chrome.action.setBadgeTextColor) {
-      try { await chrome.action.setBadgeTextColor({ color: BADGE_TEXT_COLOR }); } catch {}
-    }
+    await paintPriceIcon(price.usd);
     await chrome.action.setTitle({
       title: formatFull(price.usd) + " via " + price.source
     });
   } catch (err) {
     const msg = err.message || String(err);
     await chrome.storage.local.set({ lastError: msg });
-    await chrome.action.setBadgeText({ text: "!" });
-    await chrome.action.setBadgeBackgroundColor({ color: "#cc3333" });
+    await paintErrorIcon();
     await chrome.action.setTitle({ title: "StarGear Ticker - error: " + msg });
   }
 }
