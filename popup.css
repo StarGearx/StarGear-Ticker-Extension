@@ -1,0 +1,27 @@
+:root {
+  --bg: #000;
+  --text: #f4ede4;
+  --text-2: #b9aa9c;
+  --text-3: #6f5f53;
+  --line: rgba(255,255,255,0.07);
+  --ember: #ff8c2a;
+  --font-display: -apple-system, "SF Pro Display", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 260px; background: var(--bg); color: var(--text); font-family: var(--font-display); }
+.sg-popup { padding: 16px; }
+.sg-price-block { margin-bottom: 12px; }
+.sg-price { font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.sg-subtitle { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.sg-divider { height: 1px; background: var(--line); margin: 12px 0; }
+.sg-meta { display: flex; flex-direction: column; gap: 6px; }
+.sg-row { display: flex; justify-content: space-between; font-size: 12px; }
+.sg-label { color: var(--text-2); }
+.sg-value { color: var(--text); }
+.sg-error { color: #ff6b6b; font-size: 11px; margin-top: 8px; max-height: 50px; overflow: hidden; }
+.sg-error:empty { display: none; }
+.sg-actions { display: flex; justify-content: space-between; align-items: center; }
+.sg-btn { background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit; }
+.sg-btn:hover { background: rgba(255,255,255,0.10); }
+.sg-link { color: var(--ember); font-size: 12px; text-decoration: none; }
+.sg-link:hover { text-decoration: underline; }

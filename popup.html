@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="sg-popup">
+    <div class="sg-price-block">
+      <div class="sg-price" id="price">&#x20BF; ...</div>
+      <div class="sg-subtitle">BTC to USD</div>
+    </div>
+    <div class="sg-divider"></div>
+    <div class="sg-meta">
+      <div class="sg-row"><span class="sg-label">Source</span><span class="sg-value" id="source">,</span></div>
+      <div class="sg-row"><span class="sg-label">Updated</span><span class="sg-value" id="updated">,</span></div>
+    </div>
+    <div class="sg-error" id="error"></div>
+    <div class="sg-divider"></div>
+    <div class="sg-actions">
+      <button class="sg-btn" id="refresh">Refresh</button>
+      <a class="sg-link" href="https://stargear.xyz/ticker.html" target="_blank">Details</a>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
